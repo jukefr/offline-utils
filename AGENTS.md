@@ -252,25 +252,29 @@ cd neoforge && ./gradlew :neoforge-26_3:runServer   # same for fabric
 Never add GitHub Actions, Dependabot or any hosted CI; every check is local. Never push, tag
 or publish without an explicit go-ahead.
 
-## Release ranges and jar names
+## Release
 
-| Release | Versions | Built from row |
-|---|---|---|
-| `1.21.1` | 1.21.1 | `fabric-1_21_1` / `neoforge-1_21_1` |
-| `1.21.11` | 1.21.11 | `fabric-1_21_11` / `neoforge-1_21_11` |
-| `26.1` | 26.1, 26.1.1, 26.1.2 | `fabric-26_1_2` / `neoforge-26_1_2` |
-| `26.2` | 26.2, 26.3 | `fabric-26_3` / `neoforge-26_3` |
+A release is one version, one commit, one tag:
 
-```
-offline-utils-fabric-<modversion>+mc<minecraft>.jar
-offline-utils-neoforge-<modversion>+mc<minecraft>.jar
+```bash
+JAVA_HOME=/usr/lib/jvm/java-25-openjdk ./gradlew clean build      # eight jars
+python3 scripts/smoke-all.py --work-dir ~/.cache/mod-smoke/rel    # eight rows green
+gh release create <version> --target main --title <version> \
+    --notes-file <notes> */targets/*/build/libs/*.jar             # skip *-sources.jar
 ```
 
-Examples: `offline-utils-fabric-1.1.0+mc1.21.11.jar`,
-`offline-utils-fabric-1.1.0+mc26.3.jar`, `offline-utils-neoforge-1.1.0+mc1.21.1.jar`.
+One GitHub release per version carries all eight jars. On Modrinth the same eight jars become
+eight versions, because a Modrinth version is one file for one loader on one game version — the
+matrix does not reduce that count, it just makes them all come from one commit. List the **exact**
+game versions that `scripts/smoke-all.py` actually launched, never the range the jar declares: a
+jar that claims `>=26.2 <26.4` was only proven on 26.3. Fabric versions declare
+`fabric-api` (`P7dR8mSH`) as a required dependency; NeoForge versions need none.
 
-GitHub releases use one tag per Fabric range, with the NeoForge jars uploaded to the matching
-release. Modrinth needs separate versions per loader because the loader field differs.
+Versions already published stay listed. Archive a version only when it is genuinely broken, never
+because a newer one exists — someone on an older Minecraft still needs the jar that matches it.
+
+Everything outward — `git push`, `gh release`, a Modrinth upload — needs the boss's go-ahead in
+the moment. Builds, tests and commits are local and free.
 
 ## Modrinth
 
