@@ -54,11 +54,11 @@ range; the 26.1 jars are built from 26.1.2. NeoForge publishes 26.1.2, not 26.1 
 
 ## Building from source
 
-One checkout builds every row. The shared code lives in `fabric/src/main/java` and
-`neoforge/src/main/java`; the few per-version differences live in
-`fabric/src/compat/<era>/java` and `neoforge/src/compat/<era>/java`; code that only one row
-needs lives in `src/targets/<row>/`. Rows are declared in `gradle/targets.properties` and
-wired up by `settings.gradle`.
+One checkout builds every row. The code both loaders share lives in `common/src/main/java`; the
+few per-version differences live in `common/src/compat/<era>/java`; the only loader-specific files
+are the two entrypoints and their `util/Paths.java`; code that only one row needs lives in
+`src/targets/<row>/`. Rows are declared in `gradle/targets.properties` and wired up by
+`settings.gradle`.
 
 ```bash
 JAVA_HOME=/usr/lib/jvm/java-25-openjdk ./gradlew build      # all eight rows

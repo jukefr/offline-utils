@@ -117,17 +117,23 @@ gradle/targets.properties      the eight rows
 settings.gradle                builds :fabric:<row> / :neoforge:<row> from the row list
 fabric/build.gradle            per-row Loom config, resource expansion, jar assembly
 neoforge/build.gradle          per-row ModDevGradle config, toml expansion, jar assembly
-fabric/src/main/java           shared mod code (Fabric)
-fabric/src/compat/<era>/java   the era shim, exactly one file: fr.juke.compat.Platform
+common/src/main/java           code both loaders share byte for byte (auth, command, config, mixin, skin)
+common/src/compat/<era>/java   the era shim, exactly one file: fr.juke.compat.Platform
+common/src/main/resources      offline-utils.mixins.json, assets/offline-utils/icon.png
+fabric/src/main/java           the Fabric entrypoint (OfflineUtils) and util/Paths
 fabric/src/targets/<row>/java  code only that row compiles
 fabric/src/targets/<row>/resources  resources only that row ships
-fabric/src/main/resources      fabric.mod.json, offline-utils.mixins.json, icon
-neoforge/…                     the same five directories for NeoForge
+fabric/src/main/resources      fabric.mod.json
+neoforge/…                     the NeoForge entrypoint, util/Paths, META-INF/neoforge.mods.toml, per-row targets
 scripts/smoke-all.py           installs each loader, boots a dedicated server per row
 ```
 
-`src/main` is kept byte-identical between the two loaders, except for the two files that are
-genuinely loader-specific:
+A row's source set is the sum of four directories, later ones overriding earlier ones:
+`common/src/main` → `<loader>/src/main` → `common/src/compat/<era>` → `<loader>/src/targets/<row>`.
+Anything that would be identical in both loaders belongs in `common/`; a fork of a shared file is
+a bug in the layout, not a per-loader difference.
+
+`<loader>/src/main` holds only the two genuinely loader-specific files:
 
 | File | Why it differs |
 |---|---|
@@ -138,9 +144,9 @@ Anything else that differs between loaders belongs behind `fr.juke.compat.Platfo
 
 ## The compat eras
 
-Three shims, one file each, mirrored per loader:
+Three shims, one file each, in `common/src/compat/<era>/java`:
 
-| Era | Branch/rows | Difference |
+| Era | Rows | Difference |
 |---|---|---|
 | `1_21_1` | 1.21.1 | authlib getters, `source.hasPermission(int)`, and the login mixin mutates the profile in place |
 | `1_21_11_26_1` | 1.21.11, 26.1.2 | record accessors, `Permissions.COMMANDS_*`, `setInvulnerable`, profile is copied |
@@ -148,10 +154,10 @@ Three shims, one file each, mirrored per loader:
 
 `Platform` exposes `profileName`, `profileId`, `profileProperties`, `applyTextures`,
 `setPermanentlyInvulnerable`, `canReload`, `canReset`, and `mutatesProfileInPlace`. Adding a
-version that changes one of those means adding an era, not editing `src/main`.
+version that changes one of those means adding an era, not editing shared code.
 
-Note that `neoforge/…/Platform.java` and `fabric/…/Platform.java` are identical apart from the
-comment; the loader split is kept so a future NeoForge-only difference has a home.
+The shims are shared by both loaders, so a NeoForge-only difference would need its own era or a
+loader-local file — neither exists today.
 
 ## Two mixin configs
 

@@ -1,11 +1,12 @@
 // One child project per NeoForge row in gradle/targets.properties.
-// The child projects live under neoforge/targets/ and share neoforge/src/main.
+// The child projects live under neoforge/targets/ and share common/src and neoforge/src.
 //
-// A row's source set is the sum of three directories:
-//   neoforge/src/main/java                  shared mod code
-//   neoforge/src/compat/<compat>/java       the Minecraft API-era shims for that row
+// A row's source set is the sum of four directories, later ones overriding earlier ones:
+//   common/src/main/java                    code both loaders share byte for byte
+//   neoforge/src/main/java                  the NeoForge entrypoint and anything loader-specific
+//   common/src/compat/<compat>/java         the Minecraft API-era shims for that row
 //   neoforge/src/targets/<row>/java         code only that row needs
-// and the same three for resources.
+// and the same four for resources.
 
 subprojects { targetProject ->
     def target = rootProject.ext.targets[targetProject.name]
@@ -26,7 +27,7 @@ subprojects { targetProject ->
         archivesName = "${rootProject.findProperty('mod_artifact')}-neoforge"
     }
 
-    def compatJava = rootProject.file("neoforge/src/compat/${target.compat}/java")
+    def compatJava = rootProject.file("common/src/compat/${target.compat}/java")
     if (!compatJava.isDirectory()) {
         throw new GradleException("Target ${targetProject.name} wants missing ${compatJava}")
     }
@@ -35,6 +36,7 @@ subprojects { targetProject ->
         main {
             java {
                 srcDirs = [
+                        rootProject.file('common/src/main/java'),
                         rootProject.file('neoforge/src/main/java'),
                         compatJava,
                 ]
@@ -44,7 +46,10 @@ subprojects { targetProject ->
                 }
             }
             resources {
-                srcDirs = [rootProject.file('neoforge/src/main/resources')]
+                srcDirs = [
+                        rootProject.file('common/src/main/resources'),
+                        rootProject.file('neoforge/src/main/resources'),
+                ]
                 def targetResources = rootProject.file("neoforge/src/targets/${targetProject.name}/resources")
                 if (targetResources.exists()) {
                     srcDirs += targetResources

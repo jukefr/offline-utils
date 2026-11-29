@@ -1,11 +1,12 @@
 // One child project per Fabric row in gradle/targets.properties.
-// The child projects live under fabric/targets/ and share fabric/src/main.
+// The child projects live under fabric/targets/ and share common/src and fabric/src.
 //
-// A row's source set is the sum of three directories:
-//   fabric/src/main/java                 shared mod code
-//   fabric/src/compat/<compat>/java      the Minecraft API-era shims for that row
+// A row's source set is the sum of four directories, later ones overriding earlier ones:
+//   common/src/main/java                 code both loaders share byte for byte
+//   fabric/src/main/java                 the Fabric entrypoint and anything loader-specific
+//   common/src/compat/<compat>/java      the Minecraft API-era shims for that row
 //   fabric/src/targets/<row>/java        code only that row needs
-// and the same three for resources.
+// and the same four for resources.
 
 subprojects { targetProject ->
     def target = rootProject.ext.targets[targetProject.name]
@@ -23,7 +24,7 @@ subprojects { targetProject ->
         archivesName = "${rootProject.findProperty('mod_artifact')}-fabric"
     }
 
-    def compatJava = rootProject.file("fabric/src/compat/${target.compat}/java")
+    def compatJava = rootProject.file("common/src/compat/${target.compat}/java")
     if (!compatJava.isDirectory()) {
         throw new GradleException("Target ${targetProject.name} wants missing ${compatJava}")
     }
@@ -32,6 +33,7 @@ subprojects { targetProject ->
         main {
             java {
                 srcDirs = [
+                        rootProject.file('common/src/main/java'),
                         rootProject.file('fabric/src/main/java'),
                         compatJava,
                 ]
@@ -41,7 +43,10 @@ subprojects { targetProject ->
                 }
             }
             resources {
-                srcDirs = [rootProject.file('fabric/src/main/resources')]
+                srcDirs = [
+                        rootProject.file('common/src/main/resources'),
+                        rootProject.file('fabric/src/main/resources'),
+                ]
                 def targetResources = rootProject.file("fabric/src/targets/${targetProject.name}/resources")
                 if (targetResources.exists()) {
                     srcDirs += targetResources
