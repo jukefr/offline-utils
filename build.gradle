@@ -23,6 +23,11 @@ targetProperties.getProperty('targets').split(',').collect { it.trim() }.findAll
             minecraftRange: targetProperties.getProperty("${id}.minecraftRange"),
             mixinLevel    : targetProperties.getProperty("${id}.mixinLevel"),
             compat        : targetProperties.getProperty("${id}.compat"),
+            // Extra source roots for this row alone, comma separated and relative to the repo
+            // root. Each entry is read as `<root>/java` and `<root>/resources`. javac sees one
+            // flat list, so this selects a variant; it never shadows `src/main`.
+            sources       : (targetProperties.getProperty("${id}.sources", '') ?: '')
+                    .split(',').collect { it.trim() }.findAll { it },
             modernMixins  : targetProperties.getProperty("${id}.modernMixins") == 'true',
     ]
 }

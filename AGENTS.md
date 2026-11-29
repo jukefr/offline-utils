@@ -128,10 +128,12 @@ neoforge/…                     the NeoForge entrypoint, util/Paths, META-INF/n
 scripts/smoke-all.py           installs each loader, boots a dedicated server per row
 ```
 
-A row's source set is the sum of four directories, later ones overriding earlier ones:
-`common/src/main` → `<loader>/src/main` → `common/src/compat/<era>` → `<loader>/src/targets/<row>`.
-Anything that would be identical in both loaders belongs in `common/`; a fork of a shared file is
-a bug in the layout, not a per-loader difference.
+A row's source set is one flat list of directories: `common/src/main` → `<loader>/src/main` →
+`common/src/compat/<era>` → `<loader>/src/targets/<row>`, plus any variant root the row names with
+`sources=<path>`. Nothing shadows anything — javac compiles the list as one set, so a file that has
+to differ for a group of rows no era covers needs its own root named on the row, and two files
+declaring one class is `error: duplicate class`. Anything that would be identical in both loaders
+belongs in `common/`; a fork of a shared file is a bug in the layout, not a per-loader difference.
 
 `<loader>/src/main` holds only the two genuinely loader-specific files:
 

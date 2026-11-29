@@ -44,6 +44,12 @@ subprojects { targetProject ->
                 if (targetJava.exists()) {
                     srcDirs += targetJava
                 }
+                target.sources.each { root ->
+                    def extra = rootProject.file("${root}/java")
+                    if (extra.isDirectory()) {
+                        srcDirs += extra
+                    }
+                }
             }
             resources {
                 srcDirs = [
@@ -53,6 +59,12 @@ subprojects { targetProject ->
                 def targetResources = rootProject.file("neoforge/src/targets/${targetProject.name}/resources")
                 if (targetResources.exists()) {
                     srcDirs += targetResources
+                }
+                target.sources.each { root ->
+                    def extra = rootProject.file("${root}/resources")
+                    if (extra.isDirectory()) {
+                        srcDirs += extra
+                    }
                 }
             }
         }
