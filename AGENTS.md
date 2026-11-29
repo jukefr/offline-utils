@@ -266,8 +266,8 @@ offline-utils-fabric-<modversion>+mc<minecraft>.jar
 offline-utils-neoforge-<modversion>+mc<minecraft>.jar
 ```
 
-Examples: `offline-utils-fabric-1.0.0+mc1.21.11.jar`,
-`offline-utils-fabric-1.0.0+mc26.3.jar`, `offline-utils-neoforge-1.0.0+mc1.21.1.jar`.
+Examples: `offline-utils-fabric-1.1.0+mc1.21.11.jar`,
+`offline-utils-fabric-1.1.0+mc26.3.jar`, `offline-utils-neoforge-1.1.0+mc1.21.1.jar`.
 
 GitHub releases use one tag per Fabric range, with the NeoForge jars uploaded to the matching
 release. Modrinth needs separate versions per loader because the loader field differs.

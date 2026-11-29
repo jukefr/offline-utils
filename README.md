@@ -49,7 +49,7 @@ by anyone who types it first. No client mod is required.
 
 Use the jar that matches your Minecraft version. Each row builds its own jar, named
 `offline-utils-<loader>-<version>+mc<minecraft version>.jar`, for example
-`offline-utils-fabric-1.0.0+mc26.3.jar`. The 26.2–26.3 jars are built from 26.3 and declare a
+`offline-utils-fabric-1.1.0+mc26.3.jar`. The 26.2–26.3 jars are built from 26.3 and declare a
 range; the 26.1 jars are built from 26.1.2. NeoForge publishes 26.1.2, not 26.1 or 26.1.1.
 
 ## Building from source
