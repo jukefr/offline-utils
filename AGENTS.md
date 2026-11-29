@@ -17,6 +17,7 @@ servers.
 - Password file: `config/offline-utils-auth.json`
 - GitHub: https://github.com/jukefr/offline-utils
 - Modrinth: https://modrinth.com/mod/offline-utils (slug `offline-utils`)
+- Licence: GPL-3.0
 
 The mod is deliberately server-side only. Do not add client entrypoints, keybinds, or a
 client-side requirement without a very good reason.
@@ -29,8 +30,7 @@ client-side requirement without a very good reason.
 - The signed `textures` property is applied to a **copy** of the `GameProfile` during login.
   Some Minecraft versions pass an immutable profile, so never mutate it in place.
 - Lookup happens on the login network thread through a mixin on
-  `ServerLoginPacketListenerImpl#finishLoginAndWaitForClient` (Mojang mappings) or its Yarn
-  equivalent on old branches.
+  `ServerLoginPacketListenerImpl#finishLoginAndWaitForClient` (Mojang mappings).
 - Never block a login indefinitely: requests have a timeout and a failed lookup falls through
   to the default skin.
 - Skin restoration is cosmetic. It is **not** proof of premium account ownership. Call this
@@ -42,7 +42,8 @@ client-side requirement without a very good reason.
 - `config/offline-utils-auth.json` is keyed by lowercase username.
 - Unauthenticated players are frozen and cannot move, chat, break/place blocks, interact, or
   run commands other than `/login` and `/register`.
-- Freezing is implemented by cancelling serverbound packets in `ServerGamePacketMixin`.
+- Freezing is implemented by cancelling serverbound packets in `ServerGamePacketMixin`
+  (`ServerGamePacketModernMixin` adds the two packet types that only exist from 26.2 on).
 - `/login` and `/register` must stay usable while pending.
 - Operators reset passwords with `/offlineutils reset <player>`.
 - Sessions are opt-in (`auth.sessionMinutes = 0` by default) and keyed by username + IP.
@@ -77,103 +78,120 @@ Current config is version 1:
 If a schema change is required, bump `configVersion`, keep the old keys readable, and add a
 migration path in `OfflineUtilsConfig.sanitize()`.
 
-## Supported versions and why
+## One checkout, eight build rows
 
-Statistics checked in November 2026:
+This repository used to keep one git branch per Minecraft version. It does not any more: the
+build is a single Gradle project that produces one installable JAR per **row**. The old
+branches (`1.21.1`, `1.21.11`, `26.1.2`, `neoforge-1.21.1`, `neoforge-1.21.11`,
+`neoforge-26.1.2`, `neoforge-26.3`) are still in git history and are the record of how each
+version behaved before the port. Do not delete them, and do not resurrect them as a workflow.
 
-- `mc-servers.com`: 26.3 36.2%, 26.2 20.4%, 1.21.11 13.8%, 26.1.2 4.9%, 1.21.1 4.7%,
-  1.20.1 3.4%.
-- bStats (2 Nov 2026, 191,920 servers): 26.3 28.4%, 1.21.11 21.8%, 26.2 20.0%,
-  26.1.2 6.5%, 1.21.4 3.4%.
+Version and loader choice comes from `gradle/targets.properties`; `settings.gradle` turns each
+entry into a subproject `:<loader>:<row>` whose `projectDir` is `<loader>/targets/<row>`.
 
-The first release targets the versions that cover roughly 80% of servers:
+| Row | Loader | Minecraft | Compat era | Java | Mixin level |
+|---|---|---|---|---|---|
+| `fabric-1_21_1` | Fabric | 1.21.1 | `1_21_1` | 21 | `JAVA_21` |
+| `fabric-1_21_11` | Fabric | 1.21.11 | `1_21_11_26_1` | 21 | `JAVA_21` |
+| `fabric-26_1_2` | Fabric | 26.1.2 | `1_21_11_26_1` | 25 | `JAVA_25` |
+| `fabric-26_3` | Fabric | 26.3 | `26_2_plus` | 25 | `JAVA_25` |
+| `neoforge-1_21_1` | NeoForge | 1.21.1 | `1_21_1` | 21 | `JAVA_21` |
+| `neoforge-1_21_11` | NeoForge | 1.21.11 | `1_21_11_26_1` | 21 | `JAVA_21` |
+| `neoforge-26_1_2` | NeoForge | 26.1.2 | `1_21_11_26_1` | 25 | `JAVA_25` |
+| `neoforge-26_3` | NeoForge | 26.3 | `26_2_plus` | 25 | `JAVA_25` |
 
-| Loader | Versions | Build branch |
+Rows exist only for versions that were tested against a real dedicated server. Do not add a
+row to make the table look complete. The published ranges are wider than the rows on purpose:
+the 26.2–26.3 jars are built from 26.3, the 26.1 jars from 26.1.2, and the Fabric 1.21.11 jar
+declares `>=1.21.11 <1.22`.
+
+Row fields, all required: `loader`, `minecraft`, `java`, `compat`, `mixinLevel`, `remap`,
+`mappings`, `loaderVersion`, `apiVersion` (Fabric), `neoVersion` (NeoForge),
+`minecraftRange` (NeoForge), and `modernMixins` (see below).
+
+## Source layout
+
+```
+gradle.properties              identity: mod_name, mod_id, mod_package, mod_artifact, maven_group…
+gradle/targets.properties      the eight rows
+settings.gradle                builds :fabric:<row> / :neoforge:<row> from the row list
+fabric/build.gradle            per-row Loom config, resource expansion, jar assembly
+neoforge/build.gradle          per-row ModDevGradle config, toml expansion, jar assembly
+fabric/src/main/java           shared mod code (Fabric)
+fabric/src/compat/<era>/java   the era shim, exactly one file: fr.juke.compat.Platform
+fabric/src/targets/<row>/java  code only that row compiles
+fabric/src/targets/<row>/resources  resources only that row ships
+fabric/src/main/resources      fabric.mod.json, offline-utils.mixins.json, icon
+neoforge/…                     the same five directories for NeoForge
+scripts/smoke-all.py           installs each loader, boots a dedicated server per row
+```
+
+`src/main` is kept byte-identical between the two loaders, except for the two files that are
+genuinely loader-specific:
+
+| File | Why it differs |
+|---|---|
+| `fr/juke/OfflineUtils.java` | Fabric `ModInitializer` vs NeoForge `@Mod` + `NeoForge.EVENT_BUS` |
+| `fr/juke/util/Paths.java` | `FabricLoader.getInstance().getConfigDirectory()` vs `FMLPaths.CONFIGDIR.get()` |
+
+Anything else that differs between loaders belongs behind `fr.juke.compat.Platform`.
+
+## The compat eras
+
+Three shims, one file each, mirrored per loader:
+
+| Era | Branch/rows | Difference |
 |---|---|---|
-| Fabric | 1.21.1 | `1.21.1` |
-| Fabric | 1.21.11 | `1.21.11` |
-| Fabric | 26.1, 26.1.1, 26.1.2 | `26.1.2` |
-| Fabric | 26.2, 26.3 | `main` (26.3) |
-| NeoForge | 1.21.1 | `neoforge-1.21.1` |
-| NeoForge | 1.21.11 | `neoforge-1.21.11` |
-| NeoForge | 26.1.2 | `neoforge-26.1.2` |
-| NeoForge | 26.2, 26.3 | `neoforge-26.3` |
+| `1_21_1` | 1.21.1 | authlib getters, `source.hasPermission(int)`, and the login mixin mutates the profile in place |
+| `1_21_11_26_1` | 1.21.11, 26.1.2 | record accessors, `Permissions.COMMANDS_*`, `setInvulnerable`, profile is copied |
+| `26_2_plus` | 26.3 | record accessors, `Permissions.COMMANDS_*`, `setPermanentlyInvulnerable`, profile is copied |
 
-Fabric's technical minimum is 1.16.5, and NeoForge's is 1.20.1, but those versions are only a
-few percent of servers. Do not add them just to say they are supported; add a branch only when
-there is demand and the port is tested.
+`Platform` exposes `profileName`, `profileId`, `profileProperties`, `applyTextures`,
+`setPermanentlyInvulnerable`, `canReload`, `canReset`, and `mutatesProfileInPlace`. Adding a
+version that changes one of those means adding an era, not editing `src/main`.
 
-## Branch layout
+Note that `neoforge/…/Platform.java` and `fabric/…/Platform.java` are identical apart from the
+comment; the loader split is kept so a future NeoForge-only difference has a home.
 
-`main` tracks the latest supported Minecraft version (currently 26.3). One branch per
-supported line:
+## Two mixin configs
 
-| Branch | Minecraft | Notes |
-|---|---|---|
-| `1.21.1` | 1.21.1 | Fabric, Mojang mappings |
-| `1.21.11` | 1.21.11 | Fabric, Mojang mappings |
-| `26.1.2` | 26.1–26.1.2 | Fabric, unobfuscated |
-| `main` | 26.2–26.3 | Fabric, unobfuscated |
-| `neoforge-1.21.1` | 1.21.1 | NeoForge |
-| `neoforge-1.21.11` | 1.21.11 | NeoForge |
-| `neoforge-26.1.2` | 26.1.2 | NeoForge |
-| `neoforge-26.3` | 26.2–26.3 | NeoForge |
+`offline-utils.mixins.json` ships in every row. Its `compatibilityLevel` is a template field
+(`${mixin_level}`) expanded to `JAVA_21` or `JAVA_25` per row. Mixin rejects class files newer
+than the configured level, so a 1.21.x row that inherits `JAVA_25` fails at runtime.
 
-Use **Mojang official mappings** on every Fabric branch too. It keeps the shared code close to
-the NeoForge version and avoids translating Yarn names from scratch. Loom supports
-`mappings loom.officialMojangMappings()` on 1.21.x.
+`offline-utils-modern.mixins.json` ships **only** in the two 26.3 rows, from
+`src/targets/<row>/resources`, and registers `ServerGamePacketModernMixin`, which injects into
+`ServerboundSpectatorActionPacket` and `ServerboundChatCommandSignedPacket`. Those packet
+classes do not exist on 1.21.x or 26.1, so a class that mentions them cannot even load there.
+Fabric gets the second config appended to `fabric.mod.json`'s `mixins` array; NeoForge gets a
+second `[[mixins]]` block. Both come from the row's `modernMixins=true`.
 
 ## Toolchains
 
-| Branch range | Gradle | Build JDK | Loom / plugin | Java target |
+| Row range | Gradle | Build JDK | Plugin | Java target |
 |---|---|---|---|---|
-| 1.21.1 – 1.21.11 Fabric | 9.8.2 | 25 | Loom 1.19.4, Mojang mappings | 21 |
+| 1.21.1 – 1.21.11 Fabric | 9.8.2 | 25 | Loom 1.19.4 + `loom.officialMojangMappings()` | 21 |
 | 26.x Fabric | 9.8.2 | 25 | Loom 1.19.4, no mappings | 25 |
-| NeoForge 1.21.x | 9.2.1 | 21 | ModDevGradle 2.0.148 | 21 |
-| NeoForge 26.x | 9.2.1 | 25 | ModDevGradle 2.0.148 | 25 |
+| NeoForge 1.21.x | 9.8.2 | 25 | ModDevGradle 2.0.148 | 21 |
+| NeoForge 26.x | 9.8.2 | 25 | ModDevGradle 2.0.148 | 25 |
 
-Build commands:
+Gradle runs on JDK 25 for every row; a row's `java` field only sets the toolchain and
+`options.release`. Build:
 
 ```bash
-# Fabric 1.21.x
 JAVA_HOME=/usr/lib/jvm/java-25-openjdk \
 PATH=/usr/lib/jvm/java-25-openjdk/bin:$PATH \
-./gradlew build --no-daemon
+./gradlew build --no-daemon                      # all eight rows
 
-# Fabric 26.x
 JAVA_HOME=/usr/lib/jvm/java-25-openjdk \
 PATH=/usr/lib/jvm/java-25-openjdk/bin:$PATH \
-./gradlew build --no-daemon
-
-# NeoForge 1.21.x
-JAVA_HOME=/usr/lib/jvm/java-21-openjdk \
-PATH=/usr/lib/jvm/java-21-openjdk/bin:$PATH \
-./gradlew build --no-daemon
-
-# NeoForge 26.x
-JAVA_HOME=/usr/lib/jvm/java-25-openjdk \
-PATH=/usr/lib/jvm/java-25-openjdk/bin:$PATH \
-./gradlew build --no-daemon
+./gradlew :fabric:fabric-26_3:build --no-daemon  # one row
 ```
 
-## Code layout
+Jars land in `<loader>/targets/<row>/build/libs/`. `build/libs` also holds a `-sources.jar`
+that must not be published.
 
-Shared code lives in `fr.juke`:
-
-- `OfflineUtils` — loader entrypoint (Fabric `ModInitializer`; NeoForge `@Mod`)
-- `config.OfflineUtilsConfig` — config load/save and clamping
-- `auth.AuthManager` — pending logins, commands, sessions, timeouts
-- `auth.PasswordStore` — PBKDF2 hashes on disk
-- `command.AuthCommands` — `/login`, `/register`, `/offlineutils`
-- `skin.SkinService` — Mojang lookup, cache, signed textures
-- `util.Paths` — loader-specific config directory
-- `mixin.ServerLoginMixin` — applies the skin during login
-- `mixin.ServerGamePacketMixin` — blocks gameplay packets while pending
-
-Only `Paths` and the entrypoint should differ between Fabric and NeoForge. If you find
-yourself forking more files, move the difference behind a small platform helper instead.
-
-### API differences to remember
+## API differences to remember
 
 - **26.x authlib** uses record accessors: `profile.name()`, `profile.properties()`,
   `profile.id()`.
@@ -184,78 +202,66 @@ yourself forking more files, move the difference behind a small platform helper 
 - **26.x** `GameProfile` may be immutable; always rebuild it.
 - **26.x** login listener field is `authenticatedProfile`; the injected method is still
   `finishLoginAndWaitForClient(GameProfile)`.
-- **ServerPlayer#getGameProfile()** is `getName()` → `name()` inside the profile depending on
-  authlib version.
-- NeoForge uses `FMLPaths.CONFIGDIR.get()` in `Paths`; Fabric uses
-  `FabricLoader.getInstance().getConfigDirectory().toPath()`.
-
-### Mixin compatibility level
-
-- 26.x: `JAVA_25`
-- 1.21.x: `JAVA_21`
-
-Do not lower these without testing; Mixin rejects class files newer than the configured level.
+- NovaForge is not a thing. NeoForge uses `FMLPaths.CONFIGDIR.get()` in `Paths`.
+- Do not mix in Yarn names: every row compiles against Mojang mappings.
 
 ## Testing
 
-The fastest smoke test is a real dedicated server:
+The build proves the eight jars compile. It does not prove a mixin applies, and this mod's
+mixins are the risky part, so a row is only verified once a server has loaded it:
 
 ```bash
-mkdir -p run
-printf 'eula=true\n' > run/eula.txt
-printf 'online-mode=false\nserver-port=25599\nwhite-list=false\nnetwork-compression-threshold=-1\n' > run/server.properties
-JAVA_HOME=/usr/lib/jvm/java-25-openjdk \
-PATH=/usr/lib/jvm/java-25-openjdk/bin:$PATH \
-./gradlew runServer --no-daemon
+./gradlew build
+python3 scripts/smoke-all.py                      # every row
+python3 scripts/smoke-all.py fabric-26_3 neoforge-26_3
+python3 scripts/smoke-all.py --port 25610 --timeout 600 neoforge-1_21_1
 ```
 
-Skin restoration was verified against the real Mojang API by sending a login-start packet
-for a known premium username and checking that the returned `GameProfile` contains a signed
-`textures` property. A full join test also needs the configuration-state handshake; if you
-write a bot for it, keep it out of the repository.
+The script installs the real loader into `/tmp/offline-utils-smoke/<row>`, drops the row's jar
+(plus Fabric API on Fabric) into `mods/`, boots a dedicated server with
+`online-mode=false` and a loopback port, waits for the mod's `Loaded offline-utils` line
+(falling back to vanilla `Done (` to know when to send `stop`), and requires a clean exit with
+the world saved. It also passes `-Doffline-utils.verify-mixins=true`, which makes the entrypoint
+load `ServerLoginPacketListenerImpl` and `ServerGamePacketListenerImpl` during startup: a mixin
+that does not apply then breaks the boot instead of the first player login. The property is
+unset in normal play and does nothing. A row that compiles but has never been booted is not verified — say so if you
+did not run it.
 
-Mixins are validated at runtime only when their target classes load. A useful temporary check
-is to call `Class.forName` on `ServerLoginPacketListenerImpl` and
-`ServerGamePacketListenerImpl` during startup, then remove the check before committing.
+The fastest manual smoke test is still a real server from the row's Gradle project:
+
+```bash
+cd neoforge && ./gradlew :neoforge-26_3:runServer   # same for fabric
+```
 
 ## Git workflow
 
-1. Make the change on `main` first.
-2. Backport to every affected branch, keeping each era's mappings and Java target intact.
-3. Build every branch.
-4. Bump `mod_version` in `gradle.properties` on every affected branch.
-5. Update the Minecraft dependency range in `fabric.mod.json` / `neoforge.mods.toml`.
-6. Tag and release.
+1. `main` holds the matrix. Work on a branch, land on a human decision.
+2. Change shared code once in `src/main`, and only add an era shim when the API really moved.
+3. Run `./gradlew build` and `scripts/smoke-all.py` before claiming a change works.
+4. Bump `mod_version` in `gradle.properties` — one value now covers every row.
+5. Tag and release: one tag per loader range, both jars attached (see below).
 
-Use temporary worktrees for isolated builds:
+Never add GitHub Actions, Dependabot or any hosted CI; every check is local. Never push, tag
+or publish without an explicit go-ahead.
 
-```bash
-git worktree add -f /tmp/opencode/ou-1.21.11 1.21.11
-rm -rf /tmp/opencode/ou-1.21.11/build /tmp/opencode/ou-1.21.11/.gradle
-git worktree remove --force /tmp/opencode/ou-1.21.11
-```
+## Release ranges and jar names
 
-## Release ranges
-
-| Release key | Versions | Built from |
+| Release | Versions | Built from row |
 |---|---|---|
-| `1.21.1` | 1.21.1 | `1.21.1` |
-| `1.21.11` | 1.21.11 | `1.21.11` |
-| `26.1` | 26.1, 26.1.1, 26.1.2 | `26.1.2` |
-| `26.2` | 26.2, 26.3 | `main` |
-
-Jar naming:
+| `1.21.1` | 1.21.1 | `fabric-1_21_1` / `neoforge-1_21_1` |
+| `1.21.11` | 1.21.11 | `fabric-1_21_11` / `neoforge-1_21_11` |
+| `26.1` | 26.1, 26.1.1, 26.1.2 | `fabric-26_1_2` / `neoforge-26_1_2` |
+| `26.2` | 26.2, 26.3 | `fabric-26_3` / `neoforge-26_3` |
 
 ```
-offline-utils-<modversion>+mc<range>.jar
-offline-utils-<modversion>+mc<version>-neoforge.jar
+offline-utils-fabric-<modversion>+mc<minecraft>.jar
+offline-utils-neoforge-<modversion>+mc<minecraft>.jar
 ```
 
-Examples: `offline-utils-1.0.0+mc1.21.11.jar`,
-`offline-utils-1.0.0+mc26.2-26.3.jar`,
-`offline-utils-1.0.0+mc1.21.1-neoforge.jar`.
+Examples: `offline-utils-fabric-1.0.0+mc1.21.11.jar`,
+`offline-utils-fabric-1.0.0+mc26.3.jar`, `offline-utils-neoforge-1.0.0+mc1.21.1.jar`.
 
-GitHub releases use one tag per Fabric range, with NeoForge jars uploaded to the matching
+GitHub releases use one tag per Fabric range, with the NeoForge jars uploaded to the matching
 release. Modrinth needs separate versions per loader because the loader field differs.
 
 ## Modrinth
@@ -277,12 +283,14 @@ before publishing versions; the API is for versions, not first-time project crea
 - **Mutating GameProfile properties** — 26.x profiles can be immutable. Rebuild the profile.
 - **Blocking login forever** — keep the Mojang timeout small and fail open.
 - **Treating skins as auth** — never do this. Usernames are user-controlled in offline mode.
-- **Yarn vs Mojang mappings** — this project uses Mojang mappings everywhere to keep code
-  shared. Do not mix in Yarn names on 1.21.x branches.
+- **Mixin level** — a 1.21.x row with `JAVA_25` fails at runtime, not at build time.
+- **Mentioning new packet classes in shared code** — they do not exist on older rows, so a
+  shared class that references them fails to load. Put them behind a row or an era.
 - **Authlib accessors** — record accessors on 26.x, getters on 1.21.x.
 - **Permissions API** — changed in 26.x.
 - **NeoForge mod id** — `offline_utils`, not `offline-utils`.
-- **NeoForge mixins** — register the config in `neoforge.mods.toml` with `[[mixins]]`.
+- **NeoForge metadata eras** — 1.21.x needs `modLoader="javafml"` and `loaderVersion="[1,)"`;
+  26.x must not declare them.
 - **Config path** — always go through `fr.juke.util.Paths`.
 - **Plain-text passwords** — never log them, even at debug level.
 - **`.env` and `run/`** — both are gitignored. Keep them out of commits.

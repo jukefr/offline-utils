@@ -1,22 +1,27 @@
-#Gradle
+# Gradle
 .gradle/
-build/
-out/
-classes/
+**/build/
+!gradle/wrapper/gradle-wrapper.jar
 
-#IDEA
+# IDE
 .idea/
 *.iml
-*.ipr
-*.iws
-
-#vscode
-.settings/
 .vscode/
-bin/
+out/
+.settings/
 .classpath
 .project
+bin/
 
-#fabric
+# Local dedicated-server runs (moddev's runServer, smoke-all.py work dirs)
 run/
+run-*/
+**/run/
+
+# Secrets
 .env
+.env.*
+
+# Python bytecode
+__pycache__/
+*.pyc

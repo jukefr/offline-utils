@@ -1,0 +1,32 @@
+{
+  "schemaVersion": 1,
+  "id": "${mod_id}",
+  "version": "${version}",
+  "name": "${mod_name}",
+  "description": "${mod_description}",
+  "authors": [
+    "${mod_author}"
+  ],
+  "contact": {
+    "homepage": "https://github.com/jukefr/offline-utils",
+    "sources": "https://github.com/jukefr/offline-utils",
+    "issues": "https://github.com/jukefr/offline-utils/issues"
+  },
+  "license": "${mod_license}",
+  "icon": "assets/offline-utils/icon.png",
+  "environment": "server",
+  "entrypoints": {
+    "main": [
+      "${mod_package}.OfflineUtils"
+    ]
+  },
+  "mixins": [
+    "offline-utils.mixins.json"${extra_mixins}
+  ],
+  "depends": {
+    "fabricloader": ">=${loader_version}",
+    "java": ">=${java_version}",
+    "minecraft": "${minecraft_range}",
+    "fabric-api": "*"
+  }
+}

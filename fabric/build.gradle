@@ -1,0 +1,132 @@
+// One child project per Fabric row in gradle/targets.properties.
+// The child projects live under fabric/targets/ and share fabric/src/main.
+//
+// A row's source set is the sum of three directories:
+//   fabric/src/main/java                 shared mod code
+//   fabric/src/compat/<compat>/java      the Minecraft API-era shims for that row
+//   fabric/src/targets/<row>/java        code only that row needs
+// and the same three for resources.
+
+subprojects { targetProject ->
+    def target = rootProject.ext.targets[targetProject.name]
+    if (target == null || target.loader != 'fabric') {
+        return
+    }
+
+    apply plugin: 'java'
+    apply plugin: target.remap == 'true' ? 'net.fabricmc.fabric-loom-remap' : 'net.fabricmc.fabric-loom'
+
+    group = rootProject.findProperty('maven_group')
+    version = "${rootProject.findProperty('mod_version')}+mc${target.minecraft}"
+
+    base {
+        archivesName = "${rootProject.findProperty('mod_artifact')}-fabric"
+    }
+
+    def compatJava = rootProject.file("fabric/src/compat/${target.compat}/java")
+    if (!compatJava.isDirectory()) {
+        throw new GradleException("Target ${targetProject.name} wants missing ${compatJava}")
+    }
+
+    sourceSets {
+        main {
+            java {
+                srcDirs = [
+                        rootProject.file('fabric/src/main/java'),
+                        compatJava,
+                ]
+                def targetJava = rootProject.file("fabric/src/targets/${targetProject.name}/java")
+                if (targetJava.exists()) {
+                    srcDirs += targetJava
+                }
+            }
+            resources {
+                srcDirs = [rootProject.file('fabric/src/main/resources')]
+                def targetResources = rootProject.file("fabric/src/targets/${targetProject.name}/resources")
+                if (targetResources.exists()) {
+                    srcDirs += targetResources
+                }
+            }
+        }
+    }
+
+    dependencies {
+        minecraft "com.mojang:minecraft:${target.minecraft}"
+        if (target.mappings == 'mojang') {
+            mappings loom.officialMojangMappings()
+        }
+
+        if (target.remap == 'true') {
+            // 1.21.x is obfuscated: Loom remaps the mod and its dependencies.
+            modImplementation "net.fabricmc:fabric-loader:${target.loaderVersion}"
+            modImplementation "net.fabricmc.fabric-api:fabric-api:${target.apiVersion}"
+        } else {
+            // 26.x ships unobfuscated: use plain implementation and no mappings.
+            implementation "net.fabricmc:fabric-loader:${target.loaderVersion}"
+            implementation "net.fabricmc.fabric-api:fabric-api:${target.apiVersion}"
+        }
+    }
+
+    tasks.withType(JavaCompile).configureEach {
+        options.encoding = 'UTF-8'
+        options.release = target.java as int
+    }
+
+    java {
+        toolchain {
+            languageVersion = JavaLanguageVersion.of(target.java as int)
+        }
+        sourceCompatibility = JavaVersion.toVersion(target.java)
+        targetCompatibility = JavaVersion.toVersion(target.java)
+        withSourcesJar()
+    }
+
+    // 26.2 and later added ServerboundSpectatorActionPacket and the signed chat
+    // command packets, so only those rows register the second mixin config.
+    def extraMixins = target.modernMixins ? ',\n    "offline-utils-modern.mixins.json"' : ''
+
+    processResources {
+        inputs.property 'version', project.version
+        inputs.property 'mod_id', rootProject.findProperty('mod_id')
+        inputs.property 'mod_name', rootProject.findProperty('mod_name')
+        inputs.property 'mod_description', rootProject.findProperty('mod_description')
+        inputs.property 'mod_author', rootProject.findProperty('mod_author')
+        inputs.property 'mod_license', rootProject.findProperty('mod_license')
+        inputs.property 'mod_package', rootProject.findProperty('mod_package')
+        inputs.property 'loader_version', target.loaderVersion
+        inputs.property 'minecraft_version', target.minecraft
+        inputs.property 'minecraft_range', target.minecraftRange
+        inputs.property 'java_version', target.java
+        inputs.property 'mixin_level', target.mixinLevel
+        inputs.property 'extra_mixins', extraMixins
+
+        filesMatching('fabric.mod.json') {
+            expand(
+                    version          : project.version,
+                    mod_id           : rootProject.findProperty('mod_id'),
+                    mod_name         : rootProject.findProperty('mod_name'),
+                    mod_description  : rootProject.findProperty('mod_description'),
+                    mod_author       : rootProject.findProperty('mod_author'),
+                    mod_license      : rootProject.findProperty('mod_license'),
+                    mod_package      : rootProject.findProperty('mod_package'),
+                    loader_version   : target.loaderVersion,
+                    minecraft_version: target.minecraft,
+                    minecraft_range  : target.minecraftRange,
+                    java_version     : target.java,
+                    extra_mixins     : extraMixins,
+            )
+        }
+
+        filesMatching('offline-utils.mixins.json') {
+            expand(
+                    mixin_level: target.mixinLevel,
+            )
+        }
+    }
+
+    jar {
+        from(rootProject.file('LICENSE')) {
+            rename { "${it}_${base.archivesName.get()}" }
+        }
+    }
+}

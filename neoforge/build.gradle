@@ -1,0 +1,129 @@
+// One child project per NeoForge row in gradle/targets.properties.
+// The child projects live under neoforge/targets/ and share neoforge/src/main.
+//
+// A row's source set is the sum of three directories:
+//   neoforge/src/main/java                  shared mod code
+//   neoforge/src/compat/<compat>/java       the Minecraft API-era shims for that row
+//   neoforge/src/targets/<row>/java         code only that row needs
+// and the same three for resources.
+
+subprojects { targetProject ->
+    def target = rootProject.ext.targets[targetProject.name]
+    if (target == null || target.loader != 'neoforge') {
+        return
+    }
+
+    apply plugin: 'java-library'
+    apply plugin: 'net.neoforged.moddev'
+
+    def neoModId = rootProject.findProperty('mod_id').replace('-', '_')
+    def modernMetadata = target.minecraft.startsWith('26.')
+
+    group = rootProject.findProperty('maven_group')
+    version = "${rootProject.findProperty('mod_version')}+mc${target.minecraft}"
+
+    base {
+        archivesName = "${rootProject.findProperty('mod_artifact')}-neoforge"
+    }
+
+    def compatJava = rootProject.file("neoforge/src/compat/${target.compat}/java")
+    if (!compatJava.isDirectory()) {
+        throw new GradleException("Target ${targetProject.name} wants missing ${compatJava}")
+    }
+
+    sourceSets {
+        main {
+            java {
+                srcDirs = [
+                        rootProject.file('neoforge/src/main/java'),
+                        compatJava,
+                ]
+                def targetJava = rootProject.file("neoforge/src/targets/${targetProject.name}/java")
+                if (targetJava.exists()) {
+                    srcDirs += targetJava
+                }
+            }
+            resources {
+                srcDirs = [rootProject.file('neoforge/src/main/resources')]
+                def targetResources = rootProject.file("neoforge/src/targets/${targetProject.name}/resources")
+                if (targetResources.exists()) {
+                    srcDirs += targetResources
+                }
+            }
+        }
+    }
+
+    neoForge {
+        version = target.neoVersion
+
+        runs {
+            server {
+                server()
+                programArgument '--nogui'
+            }
+        }
+
+        mods {
+            "${neoModId}" {
+                sourceSet(sourceSets.main)
+            }
+        }
+    }
+
+    java {
+        toolchain {
+            languageVersion = JavaLanguageVersion.of(target.java as int)
+        }
+    }
+
+    tasks.withType(JavaCompile).configureEach {
+        options.encoding = 'UTF-8'
+        options.release = target.java as int
+    }
+
+    // 26.2 and later added ServerboundSpectatorActionPacket and the signed chat
+    // command packets, so only those rows register the second mixin config.
+    def extraMixins = target.modernMixins ? '\n[[mixins]]\nconfig="offline-utils-modern.mixins.json"\n' : ''
+
+    processResources {
+        inputs.property 'version', project.version
+        inputs.property 'mod_id', neoModId
+        inputs.property 'mod_name', rootProject.findProperty('mod_name')
+        inputs.property 'mod_description', rootProject.findProperty('mod_description')
+        inputs.property 'mod_author', rootProject.findProperty('mod_author')
+        inputs.property 'mod_license', rootProject.findProperty('mod_license')
+        inputs.property 'mod_package', rootProject.findProperty('mod_package')
+        inputs.property 'neo_version', target.neoVersion
+        inputs.property 'minecraft_range', target.minecraftRange
+        inputs.property 'extra_mixins', extraMixins
+        inputs.property 'mixin_level', target.mixinLevel
+        inputs.property 'loader_header', modernMetadata ? '' : 'modLoader="javafml"\nloaderVersion="[1,)"'
+
+        filesMatching('META-INF/neoforge.mods.toml') {
+            expand(
+                    version         : project.version,
+                    mod_id          : neoModId,
+                    mod_name        : rootProject.findProperty('mod_name'),
+                    mod_description : rootProject.findProperty('mod_description'),
+                    mod_author      : rootProject.findProperty('mod_author'),
+                    mod_license     : rootProject.findProperty('mod_license'),
+                    mod_package     : rootProject.findProperty('mod_package'),
+                    neo_version     : target.neoVersion,
+                    minecraft_range : target.minecraftRange,
+                    extra_mixins    : extraMixins,
+                    loader_header   : modernMetadata ? '' : 'modLoader="javafml"\nloaderVersion="[1,)"',
+            )
+        }
+
+        // The mixin level is JAVA_21 on the 1.21.x rows and JAVA_25 from 26.x on.
+        filesMatching('offline-utils.mixins.json') {
+            expand(mixin_level: target.mixinLevel)
+        }
+    }
+
+    jar {
+        from(rootProject.file('LICENSE')) {
+            rename { "${it}_${base.archivesName.get()}" }
+        }
+    }
+}

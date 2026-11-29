@@ -1,0 +1,13 @@
+{
+  "required": true,
+  "minVersion": "0.8",
+  "package": "fr.juke.mixin",
+  "compatibilityLevel": "${mixin_level}",
+  "mixins": [
+    "ServerLoginMixin",
+    "ServerGamePacketMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}

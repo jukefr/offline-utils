@@ -1,50 +1,49 @@
 plugins {
-	id 'net.fabricmc.fabric-loom' version "${loom_version}"
+    id 'net.fabricmc.fabric-loom-remap' version '1.19.4' apply false
+    id 'net.fabricmc.fabric-loom' version '1.19.4' apply false
+    id 'net.neoforged.moddev' version '2.0.148' apply false
 }
 
-version = project.mod_version
-group = project.maven_group
+// The target matrix is the single source of truth for both loaders.
+def targetProperties = new Properties()
+rootProject.file('gradle/targets.properties').withInputStream { targetProperties.load(it) }
 
-base {
-	archivesName = project.archives_base_name
+ext.targets = [:]
+targetProperties.getProperty('targets').split(',').collect { it.trim() }.findAll { it }.each { id ->
+    ext.targets[id] = [
+            id            : id,
+            loader        : targetProperties.getProperty("${id}.loader"),
+            minecraft     : targetProperties.getProperty("${id}.minecraft"),
+            java          : targetProperties.getProperty("${id}.java"),
+            loaderVersion : targetProperties.getProperty("${id}.loaderVersion"),
+            apiVersion    : targetProperties.getProperty("${id}.apiVersion"),
+            remap         : targetProperties.getProperty("${id}.remap"),
+            mappings      : targetProperties.getProperty("${id}.mappings"),
+            neoVersion    : targetProperties.getProperty("${id}.neoVersion"),
+            minecraftRange: targetProperties.getProperty("${id}.minecraftRange"),
+            mixinLevel    : targetProperties.getProperty("${id}.mixinLevel"),
+            compat        : targetProperties.getProperty("${id}.compat"),
+            modernMixins  : targetProperties.getProperty("${id}.modernMixins") == 'true',
+    ]
 }
 
-loom {
-	splitEnvironmentSourceSets()
-
-	mods {
-		"offline-utils" {
-			sourceSet sourceSets.main
-			sourceSet sourceSets.client
-		}
-	}
+tasks.register('clean') {
+    group = 'build'
+    description = 'Cleans every loader target.'
+    dependsOn { rootProject.ext.targets.values().collect { ":${it.loader}:${it.id}:clean" } }
 }
 
-dependencies {
-	minecraft "com.mojang:minecraft:${project.minecraft_version}"
-	implementation "net.fabricmc:fabric-loader:${project.loader_version}"
-	implementation "net.fabricmc.fabric-api:fabric-api:${project.fabric_version}"
+tasks.register('build') {
+    group = 'build'
+    description = 'Builds one installable JAR for every target in gradle/targets.properties.'
+    dependsOn { rootProject.ext.targets.values().collect { ":${it.loader}:${it.id}:build" } }
+    mustRunAfter tasks.named('clean')
 }
 
-processResources {
-	inputs.property "version", project.version
-	filesMatching("fabric.mod.json") {
-		expand "version": project.version
-	}
-}
-
-tasks.withType(JavaCompile).configureEach {
-	it.options.release = 25
-}
-
-java {
-	withSourcesJar()
-	sourceCompatibility = JavaVersion.VERSION_25
-	targetCompatibility = JavaVersion.VERSION_25
-}
-
-jar {
-	from("LICENSE") {
-		rename { "${it}_${project.base.archivesName.get()}"}
-	}
+gradle.projectsEvaluated {
+    subprojects.each { targetProject ->
+        targetProject.tasks.matching { it.name == 'build' }.configureEach {
+            mustRunAfter rootProject.tasks.named('clean')
+        }
+    }
 }

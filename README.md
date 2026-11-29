@@ -36,14 +36,40 @@ by anyone who types it first. No client mod is required.
 
 ## Supported versions
 
-| Loader | Minecraft versions |
-|---|---|
-| Fabric | 1.21.1, 1.21.11, 26.1–26.1.2, 26.2–26.3 |
-| NeoForge | 1.21.1, 1.21.11, 26.1.2, 26.2–26.3 |
+| Loader | Minecraft versions | Build row |
+|---|---|---|
+| Fabric | 1.21.1 | `fabric-1_21_1` |
+| Fabric | 1.21.11 | `fabric-1_21_11` |
+| Fabric | 26.1–26.1.2 | `fabric-26_1_2` |
+| Fabric | 26.2–26.3 | `fabric-26_3` |
+| NeoForge | 1.21.1 | `neoforge-1_21_1` |
+| NeoForge | 1.21.11 | `neoforge-1_21_11` |
+| NeoForge | 26.1.2 | `neoforge-26_1_2` |
+| NeoForge | 26.2–26.3 | `neoforge-26_3` |
 
-Use the jar that matches your Minecraft version. The 26.2–26.3 jars are built from 26.3 and
-declare a range; the 26.1 jars are built from 26.1.2. NeoForge publishes 26.1.2, not 26.1 or
-26.1.1.
+Use the jar that matches your Minecraft version. Each row builds its own jar, named
+`offline-utils-<loader>-<version>+mc<minecraft version>.jar`, for example
+`offline-utils-fabric-1.0.0+mc26.3.jar`. The 26.2–26.3 jars are built from 26.3 and declare a
+range; the 26.1 jars are built from 26.1.2. NeoForge publishes 26.1.2, not 26.1 or 26.1.1.
+
+## Building from source
+
+One checkout builds every row. The shared code lives in `fabric/src/main/java` and
+`neoforge/src/main/java`; the few per-version differences live in
+`fabric/src/compat/<era>/java` and `neoforge/src/compat/<era>/java`; code that only one row
+needs lives in `src/targets/<row>/`. Rows are declared in `gradle/targets.properties` and
+wired up by `settings.gradle`.
+
+```bash
+JAVA_HOME=/usr/lib/jvm/java-25-openjdk ./gradlew build      # all eight rows
+./gradlew :fabric:fabric-26_3:build                         # one row
+```
+
+Gradle itself must run on JDK 25; the `java` field of a row only sets the compile target. Each
+row writes its jar to `fabric/targets/<row>/build/libs/` or `neoforge/targets/<row>/build/libs/`.
+`scripts/smoke-all.py` installs the real loaders under `/tmp/offline-utils-smoke` and boots a
+dedicated server against each row. The one-branch-per-Minecraft-version layout this project
+used before is kept in git history, not on disk.
 
 ## Configuration
 

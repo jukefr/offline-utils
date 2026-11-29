@@ -1,12 +1,32 @@
 pluginManagement {
-	repositories {
-		maven {
-			name = 'Fabric'
-			url = 'https://maven.fabricmc.net/'
-		}
-		mavenCentral()
-		gradlePluginPortal()
-	}
+    repositories {
+        maven {
+            name = 'Fabric'
+            url = 'https://maven.fabricmc.net/'
+        }
+        maven {
+            name = 'NeoForged'
+            url = 'https://maven.neoforged.net/releases'
+        }
+        mavenCentral()
+        gradlePluginPortal()
+    }
 }
 
 rootProject.name = 'offline-utils'
+
+def targets = new Properties()
+new File(settingsDir, 'gradle/targets.properties').withInputStream { targets.load(it) }
+def targetIds = targets.getProperty('targets').split(',').collect { it.trim() }.findAll { it }
+
+include 'fabric'
+include 'neoforge'
+
+targetIds.each { id ->
+    def loader = targets.getProperty("${id}.loader")
+    if (loader != 'fabric' && loader != 'neoforge') {
+        throw new GradleException("Target ${id} has unknown loader '${loader}'")
+    }
+    include ":${loader}:${id}"
+    project(":${loader}:${id}").projectDir = new File(settingsDir, "${loader}/targets/${id}")
+}
