@@ -5,6 +5,7 @@
 [![Modrinth](https://img.shields.io/modrinth/dt/offline-utils?style=flat-square&logo=modrinth&label=Modrinth)](https://modrinth.com/mod/offline-utils)
 [![GitHub release](https://img.shields.io/github/v/release/jukefr/offline-utils?style=flat-square&logo=github)](https://github.com/jukefr/offline-utils/releases)
 [![License](https://img.shields.io/badge/license-GPL--3.0-blue?style=flat-square)](https://github.com/jukefr/offline-utils/blob/main/LICENSE)
+[![Ko-fi](https://img.shields.io/badge/Ko--fi-Support-FF5E5B?style=flat-square&logo=ko-fi&logoColor=white)](https://ko-fi.com/cmoswipe)
 
 Offline Utils is a server-side mod for offline-mode Minecraft servers. It brings back the
 Mojang skins of premium players and adds a simple password gate so a username cannot be used
@@ -169,6 +170,7 @@ Use the [issue tracker](https://github.com/jukefr/offline-utils/issues).
 - [GitHub Releases](https://github.com/jukefr/offline-utils/releases)
 - [Source code](https://github.com/jukefr/offline-utils)
 - [Issues](https://github.com/jukefr/offline-utils/issues)
+- [Support on Ko-fi](https://ko-fi.com/cmoswipe)
 
 ## License
 
