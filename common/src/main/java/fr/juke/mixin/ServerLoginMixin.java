@@ -21,10 +21,15 @@ public abstract class ServerLoginMixin {
     @Final
     private MinecraftServer server;
 
+    @Shadow
+    private GameProfile authenticatedProfile;
+
     @ModifyVariable(method = "finishLoginAndWaitForClient", at = @At("HEAD"), argsOnly = true)
     private GameProfile offlineUtils$restorePremiumSkin(GameProfile profile) {
         if (profile != null && !this.server.usesAuthentication()) {
-            return SkinService.apply(profile);
+            GameProfile updated = SkinService.apply(profile);
+            this.authenticatedProfile = updated;
+            return updated;
         }
         return profile;
     }

@@ -81,7 +81,7 @@ public abstract class ServerGamePacketMixin {
     private void offlineUtils$blockChat(ServerboundChatPacket packet, CallbackInfo ci) {
         if (AuthManager.isPending(this.player)) {
             this.player.sendSystemMessage(AuthManager.msg(
-                    "Use /login or /register before chatting.", ChatFormatting.RED));
+                    AuthManager.pendingPrompt("chatting"), ChatFormatting.RED));
             ci.cancel();
         }
     }
@@ -90,7 +90,7 @@ public abstract class ServerGamePacketMixin {
     private void offlineUtils$blockCommand(ServerboundChatCommandPacket packet, CallbackInfo ci) {
         if (AuthManager.isPending(this.player) && !AuthManager.allowsWhilePending(packet.command())) {
             this.player.sendSystemMessage(AuthManager.msg(
-                    "Use /login or /register before running commands.", ChatFormatting.RED));
+                    AuthManager.pendingPrompt("running commands"), ChatFormatting.RED));
             ci.cancel();
         }
     }

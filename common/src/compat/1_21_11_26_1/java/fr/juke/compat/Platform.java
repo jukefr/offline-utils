@@ -5,9 +5,40 @@ import com.google.common.collect.Multimap;
 import com.mojang.authlib.GameProfile;
 import com.mojang.authlib.properties.Property;
 import com.mojang.authlib.properties.PropertyMap;
+import com.mojang.brigadier.tree.ArgumentCommandNode;
+import com.mojang.brigadier.tree.CommandNode;
+import com.mojang.brigadier.tree.RootCommandNode;
+import fr.juke.util.LoaderHooks;
 import net.minecraft.commands.CommandSourceStack;
+import net.minecraft.commands.SharedSuggestionProvider;
+import net.minecraft.core.Holder;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.network.Connection;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.protocol.game.ClientboundCommandsPacket;
+import net.minecraft.network.protocol.game.ClientboundLoginPacket;
+import net.minecraft.network.protocol.game.ClientboundPlayerPositionPacket;
+import net.minecraft.network.protocol.game.CommonPlayerSpawnInfo;
+import net.minecraft.network.protocol.game.GameProtocols;
+import net.minecraft.network.protocol.game.ServerGamePacketListener;
+import net.minecraft.resources.Identifier;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.server.network.CommonListenerCookie;
 import net.minecraft.server.permissions.Permissions;
+import net.minecraft.server.players.NameAndId;
+import net.minecraft.server.players.PlayerList;
+import net.minecraft.world.entity.PositionMoveRotation;
+import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.biome.Biome;
+import net.minecraft.world.level.biome.Biomes;
+import net.minecraft.world.phys.Vec3;
+
+import java.net.SocketAddress;
+import java.util.Optional;
+import java.util.Set;
+import java.util.UUID;
 
 /**
  * The only file that differs between Minecraft API eras.
@@ -53,6 +84,73 @@ public final class Platform {
 
     public static String profileName(GameProfile profile) {
         return profile.name();
+    }
+
+    public static UUID profileId(GameProfile profile) {
+        return profile.id();
+    }
+
+    public static Component canPlayerLogin(PlayerList playerList, SocketAddress address, GameProfile profile) {
+        return playerList.canPlayerLogin(address, new NameAndId(profile));
+    }
+
+    public static void setupLimboInbound(
+            Connection connection,
+            MinecraftServer server,
+            CommonListenerCookie cookie,
+            ServerGamePacketListener listener) {
+        connection.setupInboundProtocol(
+                GameProtocols.SERVERBOUND_TEMPLATE.bind(LoaderHooks.bufDecorator(server, cookie), () -> false),
+                listener);
+    }
+
+    public static ClientboundLoginPacket createLimboLoginPacket(int entityId, ServerLevel refLevel) {
+        CommonPlayerSpawnInfo spawnInfo = new CommonPlayerSpawnInfo(
+                refLevel.dimensionTypeRegistration(),
+                refLevel.dimension(),
+                0L,
+                GameType.SPECTATOR,
+                null,
+                false,
+                true,
+                Optional.empty(),
+                0,
+                refLevel.getSeaLevel());
+        return new ClientboundLoginPacket(
+                entityId, false, Set.of(refLevel.dimension()),
+                1, 2, 2, true, false, false, spawnInfo, false);
+    }
+
+    public static ClientboundPlayerPositionPacket createLimboPositionPacket(
+            double x, double y, double z, int teleportId) {
+        return ClientboundPlayerPositionPacket.of(
+                teleportId,
+                new PositionMoveRotation(new Vec3(x, y, z), Vec3.ZERO, 0.0f, 0.0f),
+                Set.of());
+    }
+
+    public static ClientboundCommandsPacket createLimboCommandsPacket(
+            RootCommandNode<SharedSuggestionProvider> root) {
+        return new ClientboundCommandsPacket(root, new ClientboundCommandsPacket.NodeInspector<SharedSuggestionProvider>() {
+            @Override
+            public Identifier suggestionId(ArgumentCommandNode<SharedSuggestionProvider, ?> node) {
+                return null;
+            }
+
+            @Override
+            public boolean isExecutable(CommandNode<SharedSuggestionProvider> node) {
+                return node.getCommand() != null;
+            }
+
+            @Override
+            public boolean isRestricted(CommandNode<SharedSuggestionProvider> node) {
+                return false;
+            }
+        });
+    }
+
+    public static Holder<Biome> voidBiome(MinecraftServer server) {
+        return server.registryAccess().lookupOrThrow(Registries.BIOME).getOrThrow(Biomes.THE_VOID);
     }
 
     /**

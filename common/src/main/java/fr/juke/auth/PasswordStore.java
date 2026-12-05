@@ -35,7 +35,9 @@ public final class PasswordStore {
     private static final String FILE_NAME = "offline-utils-auth.json";
     private static final int ITERATIONS = 210_000;
     private static final int KEY_BITS = 256;
+    private static final int KEY_BYTES = KEY_BITS / 8;
     private static final int SALT_BYTES = 16;
+    private static final String ENCODED_PREFIX = "pbkdf2:sha256:";
     private static final Type USER_MAP = new TypeToken<LinkedHashMap<String, StoredUser>>() { }.getType();
     private static final SecureRandom RANDOM = new SecureRandom();
 
@@ -91,6 +93,67 @@ public final class PasswordStore {
 
     public synchronized int size() {
         return users.size();
+    }
+
+    public static boolean looksLikeEncodedHash(String value) {
+        return value != null && value.startsWith(ENCODED_PREFIX);
+    }
+
+    public static boolean isEncodedHash(String value) {
+        return parseEncodedHash(value) != null;
+    }
+
+    public static String encodeHash(String password) {
+        byte[] salt = new byte[SALT_BYTES];
+        RANDOM.nextBytes(salt);
+        byte[] digest = hash(password, salt, ITERATIONS);
+        return ENCODED_PREFIX + ITERATIONS + ":"
+                + Base64.getEncoder().encodeToString(salt) + ":"
+                + Base64.getEncoder().encodeToString(digest);
+    }
+
+    public static boolean verifyEncodedHash(String encoded, String password) {
+        if (password == null) {
+            return false;
+        }
+        EncodedHash parsed = parseEncodedHash(encoded);
+        if (parsed == null) {
+            return false;
+        }
+        byte[] actual = hash(password, parsed.salt, parsed.iterations);
+        return MessageDigest.isEqual(parsed.hash, actual);
+    }
+
+    private static EncodedHash parseEncodedHash(String encoded) {
+        if (!looksLikeEncodedHash(encoded)) {
+            return null;
+        }
+        String[] parts = encoded.split(":", -1);
+        if (parts.length != 5 || !"pbkdf2".equals(parts[0]) || !"sha256".equals(parts[1])) {
+            return null;
+        }
+        int iterations;
+        try {
+            iterations = Integer.parseInt(parts[2]);
+        } catch (NumberFormatException e) {
+            return null;
+        }
+        if (iterations < 1 || parts[3].isEmpty() || parts[4].isEmpty()) {
+            return null;
+        }
+        try {
+            byte[] salt = Base64.getDecoder().decode(parts[3]);
+            byte[] digest = Base64.getDecoder().decode(parts[4]);
+            if (salt.length == 0 || digest.length != KEY_BYTES) {
+                return null;
+            }
+            return new EncodedHash(iterations, salt, digest);
+        } catch (IllegalArgumentException e) {
+            return null;
+        }
+    }
+
+    private record EncodedHash(int iterations, byte[] salt, byte[] hash) {
     }
 
     private static String key(String username) {

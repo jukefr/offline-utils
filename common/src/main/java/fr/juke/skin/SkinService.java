@@ -144,7 +144,7 @@ public final class SkinService {
         HttpRequest request = HttpRequest.newBuilder(uri)
                 .timeout(Duration.ofMillis(OfflineUtilsConfig.INSTANCE.skins.timeoutMillis))
                 .header("Accept", "application/json")
-                .header("User-Agent", "offline-utils/1.0 (https://github.com/jukefr/offline-utils)")
+                .header("User-Agent", "offline-utils/1.2 (https://github.com/jukefr/offline-utils)")
                 .GET()
                 .build();
 

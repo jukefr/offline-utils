@@ -2,6 +2,8 @@ package fr.juke.config;
 
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
+import fr.juke.auth.PasswordStore;
+import fr.juke.util.Paths;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 
@@ -11,7 +13,6 @@ import java.io.Writer;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.AtomicMoveNotSupportedException;
 import java.nio.file.Files;
-import fr.juke.util.Paths;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.time.Instant;
@@ -29,17 +30,28 @@ public final class OfflineUtilsConfig {
     public static final OfflineUtilsConfig INSTANCE = new OfflineUtilsConfig();
 
     public int configVersion = 1;
-    public Auth auth = new Auth();
-    public Skins skins = new Skins();
+    public volatile Auth auth = new Auth();
+    public volatile Skins skins = new Skins();
 
     public static final class Auth {
         public boolean enabled = true;
+        /**
+         * Optional shared server password. Leave empty for per-player accounts.
+         * Any plain-text value set here is hashed with PBKDF2-HMAC-SHA256 on
+         * load/reload and rewritten as a {@code pbkdf2:sha256:...} hash.
+         */
+        public volatile String globalPassword = "";
         public int minPasswordLength = 6;
         public int maxPasswordLength = 128;
         public int loginTimeoutSeconds = 120;
         public int maxAttempts = 5;
         /** 0 disables session reuse. Otherwise a player is remembered for this many minutes on the same IP. */
         public int sessionMinutes = 0;
+
+        public boolean hasGlobalPassword() {
+            String value = this.globalPassword;
+            return value != null && !value.isEmpty();
+        }
     }
 
     public static final class Skins {
@@ -48,7 +60,7 @@ public final class OfflineUtilsConfig {
         public int cacheMinutes = 360;
     }
 
-    public void load() {
+    public synchronized void load() {
         Path config = path();
         try {
             if (Files.isDirectory(config)) {
@@ -102,13 +114,41 @@ public final class OfflineUtilsConfig {
         this.auth.sessionMinutes = clamp(this.auth.sessionMinutes, 0, 10080);
         this.skins.timeoutMillis = clamp(this.skins.timeoutMillis, 250, 15000);
         this.skins.cacheMinutes = clamp(this.skins.cacheMinutes, 1, 10080);
+        if (this.auth.globalPassword == null) {
+            this.auth.globalPassword = "";
+        } else if (!this.auth.globalPassword.isEmpty()) {
+            if (PasswordStore.isEncodedHash(this.auth.globalPassword)) {
+                // Already stored as a PBKDF2-HMAC-SHA256 hash.
+            } else if (PasswordStore.looksLikeEncodedHash(this.auth.globalPassword)) {
+                LOGGER.error("auth.globalPassword is a malformed PBKDF2 hash; logins will be rejected until it is fixed or cleared");
+            } else {
+                int len = this.auth.globalPassword.length();
+                if (len < this.auth.minPasswordLength || len > this.auth.maxPasswordLength) {
+                    LOGGER.warn("auth.globalPassword length ({}) is outside configured limits ({}..{}); hashing anyway",
+                            len, this.auth.minPasswordLength, this.auth.maxPasswordLength);
+                }
+                this.auth.globalPassword = PasswordStore.encodeHash(this.auth.globalPassword);
+                LOGGER.info("Hashed auth.globalPassword in {}", FILE_NAME);
+            }
+        }
+    }
+
+    public synchronized void setGlobalPasswordHash(String encodedHash) throws IOException {
+        String previous = this.auth.globalPassword;
+        this.auth.globalPassword = encodedHash == null ? "" : encodedHash;
+        try {
+            save();
+        } catch (IOException e) {
+            this.auth.globalPassword = previous;
+            throw e;
+        }
     }
 
     private static int clamp(int value, int min, int max) {
         return Math.max(min, Math.min(max, value));
     }
 
-    public void save() throws IOException {
+    public synchronized void save() throws IOException {
         Path config = path();
         Files.createDirectories(config.getParent());
 

@@ -11,6 +11,7 @@ import net.neoforged.neoforge.event.RegisterCommandsEvent;
 import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.server.network.ServerConfigurationPacketListenerImpl;
 import net.minecraft.server.network.ServerGamePacketListenerImpl;
 import net.minecraft.server.network.ServerLoginPacketListenerImpl;
 import org.apache.logging.log4j.LogManager;
@@ -31,8 +32,9 @@ public class OfflineUtils {
         NeoForge.EVENT_BUS.addListener(this::onPlayerLogout);
         NeoForge.EVENT_BUS.addListener(this::onServerTick);
 
-        LOGGER.info("Loaded offline-utils (auth: {}, skins: {})",
+        LOGGER.info("Loaded offline-utils (auth: {}, mode: {}, skins: {})",
                 OfflineUtilsConfig.INSTANCE.auth.enabled,
+                OfflineUtilsConfig.INSTANCE.auth.hasGlobalPassword() ? "global" : "per-player",
                 OfflineUtilsConfig.INSTANCE.skins.enabled);
         verifyMixins();
     }
@@ -46,7 +48,8 @@ public class OfflineUtils {
         if (!Boolean.getBoolean("offline-utils.verify-mixins")) {
             return;
         }
-        LOGGER.info("Mixin check: {} / {}", ServerLoginPacketListenerImpl.class.getName(),
+        LOGGER.info("Mixin check: {} / {} / {}", ServerLoginPacketListenerImpl.class.getName(),
+                ServerConfigurationPacketListenerImpl.class.getName(),
                 ServerGamePacketListenerImpl.class.getName());
     }
 

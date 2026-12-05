@@ -8,6 +8,7 @@ import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
 import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.network.ServerConfigurationPacketListenerImpl;
 import net.minecraft.server.network.ServerGamePacketListenerImpl;
 import net.minecraft.server.network.ServerLoginPacketListenerImpl;
 import org.apache.logging.log4j.LogManager;
@@ -33,8 +34,9 @@ public class OfflineUtils implements ModInitializer {
 
         ServerTickEvents.END_SERVER_TICK.register(OfflineUtils::onTick);
 
-        LOGGER.info("Loaded offline-utils (auth: {}, skins: {})",
+        LOGGER.info("Loaded offline-utils (auth: {}, mode: {}, skins: {})",
                 OfflineUtilsConfig.INSTANCE.auth.enabled,
+                OfflineUtilsConfig.INSTANCE.auth.hasGlobalPassword() ? "global" : "per-player",
                 OfflineUtilsConfig.INSTANCE.skins.enabled);
         verifyMixins();
     }
@@ -48,7 +50,8 @@ public class OfflineUtils implements ModInitializer {
         if (!Boolean.getBoolean("offline-utils.verify-mixins")) {
             return;
         }
-        LOGGER.info("Mixin check: {} / {}", ServerLoginPacketListenerImpl.class.getName(),
+        LOGGER.info("Mixin check: {} / {} / {}", ServerLoginPacketListenerImpl.class.getName(),
+                ServerConfigurationPacketListenerImpl.class.getName(),
                 ServerGamePacketListenerImpl.class.getName());
     }
 

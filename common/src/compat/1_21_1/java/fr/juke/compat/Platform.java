@@ -2,8 +2,33 @@ package fr.juke.compat;
 
 import com.mojang.authlib.GameProfile;
 import com.mojang.authlib.properties.Property;
+import com.mojang.brigadier.tree.RootCommandNode;
+import fr.juke.util.LoaderHooks;
 import net.minecraft.commands.CommandSourceStack;
+import net.minecraft.commands.SharedSuggestionProvider;
+import net.minecraft.core.Holder;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.network.Connection;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.protocol.game.ClientboundCommandsPacket;
+import net.minecraft.network.protocol.game.ClientboundLoginPacket;
+import net.minecraft.network.protocol.game.ClientboundPlayerPositionPacket;
+import net.minecraft.network.protocol.game.CommonPlayerSpawnInfo;
+import net.minecraft.network.protocol.game.GameProtocols;
+import net.minecraft.network.protocol.game.ServerGamePacketListener;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.server.network.CommonListenerCookie;
+import net.minecraft.server.players.PlayerList;
+import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.biome.Biome;
+import net.minecraft.world.level.biome.Biomes;
+
+import java.net.SocketAddress;
+import java.util.Optional;
+import java.util.Set;
+import java.util.UUID;
 
 /**
  * The only file that differs between Minecraft API eras.
@@ -49,6 +74,54 @@ public final class Platform {
 
     public static String profileName(GameProfile profile) {
         return profile.getName();
+    }
+
+    public static UUID profileId(GameProfile profile) {
+        return profile.getId();
+    }
+
+    public static Component canPlayerLogin(PlayerList playerList, SocketAddress address, GameProfile profile) {
+        return playerList.canPlayerLogin(address, profile);
+    }
+
+    public static void setupLimboInbound(
+            Connection connection,
+            MinecraftServer server,
+            CommonListenerCookie cookie,
+            ServerGamePacketListener listener) {
+        connection.setupInboundProtocol(
+                GameProtocols.SERVERBOUND_TEMPLATE.bind(LoaderHooks.bufDecorator(server, cookie)),
+                listener);
+    }
+
+    public static ClientboundLoginPacket createLimboLoginPacket(int entityId, ServerLevel refLevel) {
+        CommonPlayerSpawnInfo spawnInfo = new CommonPlayerSpawnInfo(
+                refLevel.dimensionTypeRegistration(),
+                refLevel.dimension(),
+                0L,
+                GameType.SPECTATOR,
+                null,
+                false,
+                true,
+                Optional.empty(),
+                0);
+        return new ClientboundLoginPacket(
+                entityId, false, Set.of(refLevel.dimension()),
+                1, 2, 2, true, false, false, spawnInfo, false);
+    }
+
+    public static ClientboundPlayerPositionPacket createLimboPositionPacket(
+            double x, double y, double z, int teleportId) {
+        return new ClientboundPlayerPositionPacket(x, y, z, 0.0f, 0.0f, Set.of(), teleportId);
+    }
+
+    public static ClientboundCommandsPacket createLimboCommandsPacket(
+            RootCommandNode<SharedSuggestionProvider> root) {
+        return new ClientboundCommandsPacket(root);
+    }
+
+    public static Holder<Biome> voidBiome(MinecraftServer server) {
+        return server.registryAccess().registryOrThrow(Registries.BIOME).getHolderOrThrow(Biomes.THE_VOID);
     }
 
     /**
