@@ -2,7 +2,10 @@ package fr.juke.compat;
 
 import com.mojang.authlib.GameProfile;
 import com.mojang.authlib.properties.Property;
+import com.mojang.brigadier.arguments.ArgumentType;
+import com.mojang.brigadier.arguments.StringArgumentType;
 import com.mojang.brigadier.tree.RootCommandNode;
+import fr.juke.auth.AuthLimbo;
 import fr.juke.util.LoaderHooks;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.SharedSuggestionProvider;
@@ -29,6 +32,7 @@ import java.net.SocketAddress;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
+import java.util.function.Predicate;
 
 /**
  * The only file that differs between Minecraft API eras.
@@ -70,6 +74,22 @@ public final class Platform {
     /** {@code /offlineutils reset}: admin. */
     public static boolean canUseAdminCommands(CommandSourceStack source) {
         return source.hasPermission(3);
+    }
+
+    public static Predicate<CommandSourceStack> operatorRequirement() {
+        return Platform::canUseOperatorCommands;
+    }
+
+    public static Predicate<CommandSourceStack> adminRequirement() {
+        return Platform::canUseAdminCommands;
+    }
+
+    public static ArgumentType<String> wordArgument() {
+        return StringArgumentType.word();
+    }
+
+    public static ArgumentType<String> greedyStringArgument() {
+        return StringArgumentType.greedyString();
     }
 
     public static String profileName(GameProfile profile) {
@@ -115,8 +135,8 @@ public final class Platform {
         return new ClientboundPlayerPositionPacket(x, y, z, 0.0f, 0.0f, Set.of(), teleportId);
     }
 
-    public static ClientboundCommandsPacket createLimboCommandsPacket(
-            RootCommandNode<SharedSuggestionProvider> root) {
+    public static ClientboundCommandsPacket createLimboCommandsPacket(boolean globalPassword) {
+        RootCommandNode<SharedSuggestionProvider> root = AuthLimbo.buildCommandTree(globalPassword);
         return new ClientboundCommandsPacket(root);
     }
 

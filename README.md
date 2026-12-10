@@ -27,8 +27,8 @@ Offline Utils restores Mojang skins by username on offline-mode servers and hold
 
 | Loader | Minecraft versions | Build row |
 | --- | --- | --- |
-| Fabric | `1.21.1`, `1.21.11`, `26.1` to `26.1.2`, `26.2` to `26.3` | `fabric-1_21_1`, `fabric-1_21_11`, `fabric-26_1_2`, `fabric-26_3` |
-| NeoForge | `1.21.1`, `1.21.11`, `26.1.2`, `26.2` to `26.3` | `neoforge-1_21_1`, `neoforge-1_21_11`, `neoforge-26_1_2`, `neoforge-26_3` |
+| Fabric | `1.21.1`, `1.21.11`, `26.1` to `26.1.2`, `26.2` to `26.3`, `26.4` | `fabric-1_21_1`, `fabric-1_21_11`, `fabric-26_1_2`, `fabric-26_3`, `fabric-26_4` |
+| NeoForge | `1.21.1`, `1.21.11`, `26.1.2`, `26.2` to `26.3`, `26.4` | `neoforge-1_21_1`, `neoforge-1_21_11`, `neoforge-26_1_2`, `neoforge-26_3`, `neoforge-26_4` |
 
 ## Configuration
 
@@ -85,7 +85,7 @@ Offline Utils restores Mojang skins by username on offline-mode servers and hold
 Requires JDK 25 for Gradle (each row in `gradle/targets.properties` compiles to its own target Java release):
 
 ```bash
-JAVA_HOME=/usr/lib/jvm/java-25-openjdk ./gradlew build   # all eight rows
+JAVA_HOME=/usr/lib/jvm/java-25-openjdk ./gradlew build   # all ten rows
 python3 scripts/smoke-all.py --work-dir ~/.cache/mod-smoke/offline-utils
 ```
 

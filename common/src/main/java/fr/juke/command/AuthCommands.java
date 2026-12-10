@@ -26,7 +26,7 @@ public final class AuthCommands {
 
     public static void register(CommandDispatcher<CommandSourceStack> dispatcher) {
         dispatcher.register(Commands.literal("login")
-                .then(Commands.argument("password", StringArgumentType.greedyString())
+                .then(Commands.argument("password", Platform.greedyStringArgument())
                         .executes(ctx -> {
                             ServerPlayer player = ctx.getSource().getPlayerOrException();
                             AuthManager.login(player, StringArgumentType.getString(ctx, "password"));
@@ -34,8 +34,8 @@ public final class AuthCommands {
                         })));
 
         dispatcher.register(Commands.literal("register")
-                .then(Commands.argument("password", StringArgumentType.word())
-                        .then(Commands.argument("confirm", StringArgumentType.word())
+                .then(Commands.argument("password", Platform.wordArgument())
+                        .then(Commands.argument("confirm", Platform.wordArgument())
                                 .executes(ctx -> {
                                     ServerPlayer player = ctx.getSource().getPlayerOrException();
                                     AuthManager.register(player,
@@ -46,7 +46,7 @@ public final class AuthCommands {
 
         dispatcher.register(Commands.literal("offlineutils")
                 .then(Commands.literal("reload")
-                        .requires(Platform::canUseOperatorCommands)
+                        .requires(Platform.operatorRequirement())
                         .executes(ctx -> {
                             String previousGlobal = OfflineUtilsConfig.INSTANCE.auth.globalPassword;
                             OfflineUtilsConfig.INSTANCE.load();
@@ -57,19 +57,19 @@ public final class AuthCommands {
                             return 1;
                         }))
                 .then(Commands.literal("status")
-                        .requires(Platform::canUseOperatorCommands)
+                        .requires(Platform.operatorRequirement())
                         .executes(ctx -> {
                             OfflineUtilsConfig cfg = OfflineUtilsConfig.INSTANCE;
                             String mode = cfg.auth.hasGlobalPassword() ? "global" : "per-player";
-                            ctx.getSource().sendSystemMessage(msg("offline-utils 1.2.0", ChatFormatting.AQUA));
+                            ctx.getSource().sendSystemMessage(msg("offline-utils 1.3.0", ChatFormatting.AQUA));
                             ctx.getSource().sendSystemMessage(msg("auth: " + cfg.auth.enabled
                                     + " (" + mode + "), skins: " + cfg.skins.enabled
                                     + ", accounts: " + AuthManager.store().size(), ChatFormatting.GRAY));
                             return 1;
                         }))
                 .then(Commands.literal("reset")
-                        .requires(Platform::canUseAdminCommands)
-                        .then(Commands.argument("player", StringArgumentType.word())
+                        .requires(Platform.adminRequirement())
+                        .then(Commands.argument("player", Platform.wordArgument())
                                 .executes(ctx -> {
                                     String name = StringArgumentType.getString(ctx, "player");
                                     boolean removed = AuthManager.store().remove(name);
@@ -83,9 +83,9 @@ public final class AuthCommands {
                                     return removed ? 1 : 0;
                                 })))
                 .then(Commands.literal("globalpassword")
-                        .requires(Platform::canUseAdminCommands)
+                        .requires(Platform.adminRequirement())
                         .then(Commands.literal("set")
-                                .then(Commands.argument("password", StringArgumentType.greedyString())
+                                .then(Commands.argument("password", Platform.greedyStringArgument())
                                         .executes(ctx -> {
                                             String password = StringArgumentType.getString(ctx, "password");
                                             if (!AuthManager.validLength(password)) {

@@ -5,11 +5,15 @@ import com.google.common.collect.Multimap;
 import com.mojang.authlib.GameProfile;
 import com.mojang.authlib.properties.Property;
 import com.mojang.authlib.properties.PropertyMap;
+import com.mojang.brigadier.arguments.ArgumentType;
+import com.mojang.brigadier.arguments.StringArgumentType;
 import com.mojang.brigadier.tree.ArgumentCommandNode;
 import com.mojang.brigadier.tree.CommandNode;
 import com.mojang.brigadier.tree.RootCommandNode;
+import fr.juke.auth.AuthLimbo;
 import fr.juke.util.LoaderHooks;
 import net.minecraft.commands.CommandSourceStack;
+import net.minecraft.commands.Commands;
 import net.minecraft.commands.SharedSuggestionProvider;
 import net.minecraft.core.Holder;
 import net.minecraft.core.registries.Registries;
@@ -26,6 +30,7 @@ import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.network.CommonListenerCookie;
+import net.minecraft.server.permissions.PermissionCheck;
 import net.minecraft.server.permissions.Permissions;
 import net.minecraft.server.players.NameAndId;
 import net.minecraft.server.players.PlayerList;
@@ -39,6 +44,7 @@ import java.net.SocketAddress;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
+import java.util.function.Predicate;
 
 /**
  * The only file that differs between Minecraft API eras.
@@ -79,6 +85,22 @@ public final class Platform {
     /** {@code /offlineutils reset}. */
     public static boolean canUseAdminCommands(CommandSourceStack source) {
         return source.permissions().hasPermission(Permissions.COMMANDS_ADMIN);
+    }
+
+    public static Predicate<CommandSourceStack> operatorRequirement() {
+        return Commands.hasPermission(new PermissionCheck.Require(Permissions.COMMANDS_GAMEMASTER));
+    }
+
+    public static Predicate<CommandSourceStack> adminRequirement() {
+        return Commands.hasPermission(new PermissionCheck.Require(Permissions.COMMANDS_ADMIN));
+    }
+
+    public static ArgumentType<String> wordArgument() {
+        return StringArgumentType.word();
+    }
+
+    public static ArgumentType<String> greedyStringArgument() {
+        return StringArgumentType.greedyString();
     }
 
     public static String profileName(GameProfile profile) {
@@ -139,8 +161,8 @@ public final class Platform {
                 Set.of());
     }
 
-    public static ClientboundCommandsPacket createLimboCommandsPacket(
-            RootCommandNode<SharedSuggestionProvider> root) {
+    public static ClientboundCommandsPacket createLimboCommandsPacket(boolean globalPassword) {
+        RootCommandNode<SharedSuggestionProvider> root = AuthLimbo.buildCommandTree(globalPassword);
         return new ClientboundCommandsPacket(root, new ClientboundCommandsPacket.NodeInspector<SharedSuggestionProvider>() {
             @Override
             public Identifier suggestionId(ArgumentCommandNode<SharedSuggestionProvider, ?> node) {

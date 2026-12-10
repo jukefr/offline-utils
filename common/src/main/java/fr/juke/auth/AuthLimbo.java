@@ -1,7 +1,6 @@
 package fr.juke.auth;
 
 import com.mojang.authlib.GameProfile;
-import com.mojang.brigadier.arguments.StringArgumentType;
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import com.mojang.brigadier.builder.RequiredArgumentBuilder;
 import com.mojang.brigadier.tree.RootCommandNode;
@@ -9,7 +8,6 @@ import fr.juke.compat.Platform;
 import fr.juke.config.OfflineUtilsConfig;
 import fr.juke.util.LoaderHooks;
 import net.minecraft.ChatFormatting;
-import net.minecraft.commands.SharedSuggestionProvider;
 import net.minecraft.network.Connection;
 import net.minecraft.network.ConnectionProtocol;
 import net.minecraft.network.DisconnectionDetails;
@@ -92,19 +90,19 @@ public final class AuthLimbo {
         session.sendInitialVoidState();
     }
 
-    private static RootCommandNode<SharedSuggestionProvider> buildCommandTree(boolean globalPassword) {
-        RootCommandNode<SharedSuggestionProvider> root = new RootCommandNode<>();
-        root.addChild(LiteralArgumentBuilder.<SharedSuggestionProvider>literal("login")
-                .then(RequiredArgumentBuilder.<SharedSuggestionProvider, String>argument(
-                                "password", StringArgumentType.greedyString())
+    public static <S> RootCommandNode<S> buildCommandTree(boolean globalPassword) {
+        RootCommandNode<S> root = new RootCommandNode<>();
+        root.addChild(LiteralArgumentBuilder.<S>literal("login")
+                .then(RequiredArgumentBuilder.<S, String>argument(
+                                "password", Platform.greedyStringArgument())
                         .executes(ctx -> 1))
                 .build());
         if (!globalPassword) {
-            root.addChild(LiteralArgumentBuilder.<SharedSuggestionProvider>literal("register")
-                    .then(RequiredArgumentBuilder.<SharedSuggestionProvider, String>argument(
-                                    "password", StringArgumentType.word())
-                            .then(RequiredArgumentBuilder.<SharedSuggestionProvider, String>argument(
-                                            "confirm", StringArgumentType.word())
+            root.addChild(LiteralArgumentBuilder.<S>literal("register")
+                    .then(RequiredArgumentBuilder.<S, String>argument(
+                                    "password", Platform.wordArgument())
+                            .then(RequiredArgumentBuilder.<S, String>argument(
+                                            "confirm", Platform.wordArgument())
                                     .executes(ctx -> 1)))
                     .build());
         }
@@ -164,7 +162,7 @@ public final class AuthLimbo {
             try {
                 this.send(Platform.createLimboLoginPacket(LIMBO_ENTITY_ID, refLevel));
                 this.send(new ClientboundPlayerAbilitiesPacket(abilities));
-                this.send(Platform.createLimboCommandsPacket(buildCommandTree(globalMode)));
+                this.send(Platform.createLimboCommandsPacket(globalMode));
                 this.send(Platform.createLimboPositionPacket(0.5, 64.0, 0.5, 1));
                 this.send(new ClientboundGameEventPacket(ClientboundGameEventPacket.LEVEL_CHUNKS_LOAD_START, 0.0f));
                 this.send(new ClientboundSetChunkCacheCenterPacket(0, 0));
