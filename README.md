@@ -27,8 +27,8 @@ Offline Utils restores Mojang skins by username on offline-mode servers and hold
 
 | Loader | Minecraft versions | Build row |
 | --- | --- | --- |
-| Fabric | `1.21.1`, `1.21.11`, `26.1` to `26.1.2`, `26.2` to `26.3`, `26.4` | `fabric-1_21_1`, `fabric-1_21_11`, `fabric-26_1_2`, `fabric-26_3`, `fabric-26_4` |
-| NeoForge | `1.21.1`, `1.21.11`, `26.1.2`, `26.2` to `26.3`, `26.4` | `neoforge-1_21_1`, `neoforge-1_21_11`, `neoforge-26_1_2`, `neoforge-26_3`, `neoforge-26_4` |
+| Fabric | `1.21.1`, `1.21.11`, `26.1` to `26.1.2`, `26.2` to `26.3`, `26.4` to `26.4.1` | `fabric-1_21_1`, `fabric-1_21_11`, `fabric-26_1_2`, `fabric-26_3`, `fabric-26_4_1` |
+| NeoForge | `1.21.1`, `1.21.11`, `26.1.2`, `26.2` to `26.3`, `26.4` to `26.4.1` | `neoforge-1_21_1`, `neoforge-1_21_11`, `neoforge-26_1_2`, `neoforge-26_3`, `neoforge-26_4_1` |
 
 ## Configuration
 
